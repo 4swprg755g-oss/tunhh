@@ -1,4 +1,4 @@
-# Infinity IPA Builder v1
+# Infinity IPA Builder v3
 name: Infinity IPA
 run-name: Infinity IPA · ${{ inputs.ticket }}
 on:
@@ -9,7 +9,7 @@ on:
         required: true
         type: string
       digest:
-        description: SHA-256 of .infinity-build/source.zip
+        description: SHA-256 of extracted source manifest
         required: true
         type: string
       scheme:
@@ -28,50 +28,40 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Checkout source archive
+      - name: Checkout extracted source
         uses: actions/checkout@v6
         with:
           persist-credentials: false
-          sparse-checkout: .infinity-build/source.zip
+          sparse-checkout: /InfinitySource/
           sparse-checkout-cone-mode: false
-      - name: Verify and extract ZIP
+      - name: Verify source files
         env:
           SOURCE_SHA: ${{ inputs.digest }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import hashlib, os, re, shutil, stat, unicodedata, zipfile
-          src=Path('.infinity-build/source.zip')
-          if src.is_symlink() or not src.is_file() or src.stat().st_size>50*1024**2:
-              raise SystemExit('Expected a ZIP up to 50 MiB')
-          if hashlib.sha256(src.read_bytes()).hexdigest()!=os.environ['SOURCE_SHA']:
-              raise SystemExit('Archive changed after dispatch. Please start a new build.')
-          root=Path(os.environ['RUNNER_TEMP'])/'infinity-src'
-          root.mkdir()
-          with zipfile.ZipFile(src) as z:
-              seen=set()
-              if len(z.infolist())>8000 or sum(i.file_size for i in z.infolist())>300*1024**2:
-                  raise SystemExit('Archive exceeds unpacking limits')
-              for i in z.infolist():
-                  pieces=i.filename.rstrip('/').split('/')
-                  mode=i.external_attr>>16
-                  key=unicodedata.normalize('NFC',i.filename.rstrip('/')).casefold()
-                  if key in seen or i.flag_bits&1 or i.compress_type not in (0,8) or stat.S_IFMT(mode) not in (0,stat.S_IFREG,stat.S_IFDIR):
-                      raise SystemExit('Duplicate, encrypted, linked or unsupported file')
-                  if len(pieces)>60 or any(s in ('','.','..') or s.lower()=='.git' or re.search(r'[\x00-\x1f\\:]',s) for s in pieces):
-                      raise SystemExit('Invalid path inside ZIP')
-                  seen.add(key)
-                  if pieces[0]=='__MACOSX' or pieces[-1]=='.DS_Store': continue
-                  out=root.joinpath(*pieces)
-                  if root not in out.resolve().parents: raise SystemExit('Path outside source directory')
-                  if i.is_dir():
-                      out.mkdir(parents=True,exist_ok=True)
-                      continue
-                  out.parent.mkdir(parents=True,exist_ok=True)
-                  with z.open(i) as ins, out.open('xb') as dest: shutil.copyfileobj(ins,dest)
-                  if mode&0o111: out.chmod(0o755)
-          print("ZIP verified and extracted")
+          import hashlib,os,stat,unicodedata
+          root=Path('InfinitySource')
+          if not root.is_dir() or root.is_symlink(): raise SystemExit("Missing source folder")
+          manifest=[]
+          total=0
+          for p in root.rglob('*'):
+              if p.is_symlink(): raise SystemExit("Unexpected symlink in project")
+              if p.is_dir(): continue
+              if not p.is_file(): raise SystemExit("Unsupported source file")
+              total+=p.stat().st_size
+              if total>300*1024**2 or len(manifest)>=8000: raise SystemExit("Source folder too large")
+              digest=hashlib.sha256()
+              with p.open('rb') as raw:
+                  for block in iter(lambda:raw.read(1024*1024),b''):digest.update(block)
+              mode='100755' if p.stat().st_mode & stat.S_IXUSR else '100644'
+              name=unicodedata.normalize('NFC',p.relative_to(root).as_posix()).encode().hex()
+              manifest.append(f'{mode} {digest.hexdigest()} {name}')
+          data=('\n'.join(sorted(manifest))+'\n').encode()
+          if not manifest or hashlib.sha256(data).hexdigest()!=os.environ['SOURCE_SHA']:
+              raise SystemExit("Source differs from the extracted project. Check the commit and Git attributes.")
+          print(f"Verified {len(manifest)} files, {total} bytes")
           PY
       - name: Prepare Xcode project
         run: |
@@ -80,7 +70,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import subprocess, json, os, shutil
-          root=Path(os.environ['RUNNER_TEMP'])/'infinity-src'
+          root=Path('InfinitySource').resolve()
           def candidates():
               options=[]
               for p in root.rglob('*'):
@@ -101,7 +91,7 @@ jobs:
               generated=[it for it in candidates() if it[1]<2 and it[2].parent==proj.parent]
               if not generated: raise SystemExit("No project created by XcodeGen")
               level,kind,proj=generated[0]
-          (root.parent/'infinity-project.json').write_text(json.dumps([kind,str(proj)]))
+          (Path(os.environ['RUNNER_TEMP'])/'infinity-project.json').write_text(json.dumps([kind,str(proj)]))
           print("Selected project",proj.name)
           PY
       - name: Build Release for iPhone
