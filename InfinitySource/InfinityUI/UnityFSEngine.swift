@@ -66,7 +66,7 @@ enum AvatarPreset: Int, CaseIterable, Identifiable {
         switch self {
         case .diTat: return "Tráo bone_Hips ⇄ bone_Neck + ghi Float32"
         case .aimDrag: return "Kéo tâm siêu nhạy (-0.265) + scale 1.56 bám đầu mượt"
-        case .avatarR8: return "Quét 16 giá trị · sửa bone_Left_Weapon"
+        case .avatarR8: return "Chỉnh đầu và cổ · Mẫu HEX chỉ để đối chiếu"
         case .avatarLock: return "Mở rộng AABB 500.0, khoá vùng đầu ổn định"
         case .avatarHead: return "Nâng bone_Head chuẩn IEEE-754 giao tranh"
         case .avatarCanCheck: return "Vá tại chỗ cân đối Nam & Nữ"
@@ -345,7 +345,7 @@ final class UnityFSEngine {
         legScale: Float = 1.0,
         preserveHead: Bool = false
     ) -> PatchResult {
-        // R8 edits are applied only via R8Scan.edit after an explicit field selection.
+        // R8 works only with a verified R8Scan.Snapshot.
         guard preset != .avatarR8 else {
             return PatchResult(outputData: source, fileName: fileName, changedBytesCount: 0,
                 changes: [], summary: "Chọn AIM R8 để quét và chỉnh từng trường Float32.")

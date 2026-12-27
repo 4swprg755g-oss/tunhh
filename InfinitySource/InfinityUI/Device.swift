@@ -154,7 +154,7 @@ struct PreferencesPage: View {
                 }
                 DetailLink(symbol:"link", title:"Kết nối bằng mã", detail:"Gửi và nhận cấu hình Avatar",action:connect).surface()
                 dataCard
-                Text("Công Cụ Phân Tích Fload Infinity · 9.8").hint().frame(maxWidth:.infinity)
+                Text("Công Cụ Phân Tích Fload Infinity · 9.9").hint().frame(maxWidth:.infinity)
             }.padding(17)
         }.onAppear { store.refreshFiles() }
         .confirmationDialog("Xóa các bản sao trong app?", isPresented:$confirm, titleVisibility:.visible) {

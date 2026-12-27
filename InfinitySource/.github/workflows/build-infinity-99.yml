@@ -1,4 +1,4 @@
-name: Build 3105 Infinity 9.8
+name: Build 3105 Infinity 9.9
 on:
   workflow_dispatch:
   push:
@@ -9,7 +9,7 @@ on:
       - 'InfinityUI/**'
       - 'Resources/**'
       - 'Info.plist'
-      - '.github/workflows/build-infinity-98.yml'
+      - '.github/workflows/build-infinity-99.yml'
 permissions:
   contents: read
 jobs:
@@ -39,7 +39,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/Derived" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/Output" build \
-            2>&1 | tee "$RUNNER_TEMP/infinity-98.log"
+            2>&1 | tee "$RUNNER_TEMP/infinity-99.log"
       - name: Verify application and package IPA
         shell: bash
         run: |
@@ -56,7 +56,7 @@ jobs:
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v6
         with:
-          name: Infinity-9.8-IPA
+          name: Infinity-9.9-IPA
           path: ${{ runner.temp }}/Infinity.ipa
           if-no-files-found: error
           retention-days: 14
@@ -64,7 +64,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: Infinity-9.8-log
-          path: ${{ runner.temp }}/infinity-98.log
+          name: Infinity-9.9-log
+          path: ${{ runner.temp }}/infinity-99.log
           if-no-files-found: ignore
           retention-days: 7

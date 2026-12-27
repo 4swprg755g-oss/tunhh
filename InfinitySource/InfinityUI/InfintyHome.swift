@@ -23,6 +23,7 @@ struct InfintyHome: View {
     @ObservedObject var weather: WeatherFeed
     @ObservedObject var meter: FrameMeter
     let load: () -> Void
+    let importAvatar: () -> Void
     let navigate: (Destination) -> Void
     let r8: () -> Void
     let link: () -> Void
@@ -72,13 +73,14 @@ struct InfintyHome: View {
                         }
                     }
                 }
+                DeviceTools(showR8:r8,load:importAvatar)
                 filePanel
-                SectionLabel(name: "Công cụ", trailing: "INFINITY 9.8")
+                SectionLabel(name: "Công cụ", trailing: "INFINITY 9.9")
                 LazyVGrid(columns: [GridItem(.flexible()),GridItem(.flexible())], spacing: 11) {
                     tool("AIM tùy chỉnh","Tay cột · Vai cột","scope") { navigate(.aim) }
                     tool("Cơ thể","Mô hình 3D","cube") { navigate(.bodyTab) }
                     tool("Avatar","9 lựa chọn","person.crop.square") { navigate(.avatar) }
-                    tool("AIM R8","Quét Float32","viewfinder",r8)
+                    tool("AIM R8","Đầu và cổ · Float32","viewfinder",r8)
                 }
                 DetailLink(symbol: "antenna.radiowaves.left.and.right", title: "Kết nối bằng mã",
                            detail: "Chia sẻ cấu hình Avatar", action: link).surface(13)

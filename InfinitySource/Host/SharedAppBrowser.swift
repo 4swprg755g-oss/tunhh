@@ -57,7 +57,7 @@ final class SharedAppSource: ObservableObject {
     }
 }
 
-private struct OpenSharedDirectory: Identifiable {
+struct OpenSharedDirectory: Identifiable {
     let id = UUID()
     let space: FolderGrant
     let url: URL
@@ -157,7 +157,7 @@ struct SharedAppBrowser: View {
                 if let time = model.checked { Text(time,style:.time).monospacedDigit() }
             }
         } footer: {
-            Text("Chọn thư mục chứa các bản xuất ứng dụng hoặc Info.plist của bản sao lưu. Chỉ quét thư mục này và một cấp bên trong.")
+            Text("Chọn thư mục chứa các bản xuất ứng dụng hoặc Info.plist của bản sao lưu. Đọc các thư mục con và thêm một cấp trong nhóm App Data. Chỉ hiển thị dữ liệu được cấp quyền.")
         }
     }
 
@@ -226,13 +226,20 @@ struct SharedAppBrowser: View {
 }
 
 @MainActor
-private struct SharedDirectoryViewer: View {
+struct SharedDirectoryViewer: View {
     let location:OpenSharedDirectory
     @Environment(\.dismiss) private var dismiss
     @State private var dir:URL?
     @State private var rows:[InfintyItem] = []
     @State private var search = ""
     @State private var error:String?
+    private struct SelectedModel:Identifiable {
+        let id = UUID()
+        let value:R8Scan.Snapshot
+    }
+    @State private var editing:SelectedModel?
+    @State private var opening = false
+    @State private var issue = ""
     @State private var preview:URL?
     @State private var loading = true
     private var current:URL { dir ?? location.url }
@@ -248,15 +255,21 @@ private struct SharedDirectoryViewer: View {
                     let matches = rows.filter { search.isEmpty || $0.name.localizedStandardContains(search) }
                     if matches.isEmpty { Text("Không tìm thấy mục phù hợp.") }
                     ForEach(matches) { item in
-                        Button { select(item) } label: {
-                            HStack(spacing:10) {
-                                AppRowIcon(systemName:item.symbol)
-                                Text(item.name).lineLimit(2).truncationMode(.middle).foregroundColor(.primary)
-                                Spacer()
-                                if item.folder { Image(systemName:"chevron.right") }
-                                else { Text(ToolboxIO.formatBytes(item.size)).font(.caption).foregroundColor(.secondary) }
-                            }.padding(.vertical,4)
-                        }
+                        HStack(spacing:10) {
+                            Button { select(item) } label: {
+                                HStack(spacing:10) {
+                                    AppRowIcon(systemName:item.symbol)
+                                    Text(item.name).lineLimit(2).truncationMode(.middle).foregroundColor(.primary)
+                                    Spacer(minLength:2)
+                                    if item.folder { Image(systemName:"chevron.right") }
+                                    else { Text(ToolboxIO.formatBytes(item.size)).font(.caption).foregroundColor(.secondary) }
+                                }.contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                            if !item.folder && (item.name.lowercased().contains("assetindexer") || ["bin","zip","unity3d"].contains(item.ext)) {
+                                Button("R8") { openModel(item) }.buttonStyle(.bordered)
+                                    .accessibilityLabel("Chỉnh đầu và cổ trong AIM R8")
+                            }
+                        }.padding(.vertical,4)
                     }
                 }
             }.searchable(text:$search,prompt:"Tìm trong thư mục")
@@ -274,6 +287,34 @@ private struct SharedDirectoryViewer: View {
         }.tint(AppTheme.accent)
         .task(id:current.standardizedFileURL.path) { await list(current) }
         .quickLookPreview($preview)
+        .disabled(opening)
+        .overlay {
+            if opening { ProgressView("Đang đọc mô hình…").padding().background(.regularMaterial,in:RoundedRectangle(cornerRadius:12)) }
+        }
+        .sheet(item:$editing) { selected in
+            let snapshot = selected.value
+            AnyView(R8Editor(initial:snapshot.bytes,initialName:snapshot.name,adopt:nil))
+        }
+        .alert("Không mở được trong AIM R8",isPresented:Binding(get:{!issue.isEmpty},set:{ if !$0 { issue = "" } })) {
+            Button("Đóng",role:.cancel) {}
+        } message: { Text(issue) }
+    }
+    private func openModel(_ item:InfintyItem) {
+        guard !opening else { return }
+        opening = true
+        let currentGrant = location.space
+        let root = location.url.standardizedFileURL.path
+        Task {
+            defer { opening = false }
+            do {
+                let value = try await Task.detached(priority:.userInitiated) {
+                    defer { withExtendedLifetime(currentGrant) {} }
+                    try ToolboxIO.ensureSafeFile(item.url,root:root)
+                    return try R8File.load(item.url)
+                }.value
+                editing = SelectedModel(value:value)
+            } catch { issue = error.localizedDescription }
+        }
     }
 
     private func go(_ folder:URL) {

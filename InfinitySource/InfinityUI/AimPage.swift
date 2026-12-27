@@ -44,7 +44,7 @@ struct AimPage: View {
                     } else {
                         Text("Không thấy điểm gắn tay trong tệp. Nạp assetindexer có cấu trúc phù hợp để chỉnh XYZ.").hint().surface()
                     }
-                    DetailLink(symbol: "viewfinder",title:"AIM R8",detail:"Quét 16 giá trị Float32 trong một hoặc nhiều tệp",action:r8).surface(14)
+                    DetailLink(symbol: "viewfinder",title:"AIM R8",detail:"Chỉnh đầu và cổ · Đối chiếu mẫu HEX",action:r8).surface(14)
                     actions(s)
                 }
             }.padding(16)

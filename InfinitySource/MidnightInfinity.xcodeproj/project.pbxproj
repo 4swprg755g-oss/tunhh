@@ -12,6 +12,13 @@
 			name = AppEntry.swift;
 			sourceTree = SOURCE_ROOT;
 		};
+		8B62DF8BEF13FA0CDBD70F77 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Host/DeviceTools.swift";
+			name = DeviceTools.swift;
+			sourceTree = SOURCE_ROOT;
+		};
 		5B9FFAA5E52ED8E84E8B1ADF = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -108,6 +115,13 @@
 			lastKnownFileType = sourcecode.swift;
 			path = "InfinityUI/Device.swift";
 			name = Device.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+		11E4A341F85087CB0962BFD0 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "InfinityUI/DeviceSpace.swift";
+			name = DeviceSpace.swift;
 			sourceTree = SOURCE_ROOT;
 		};
 		121DAF5AC552DF87A6A14EE5 = {
@@ -381,6 +395,7 @@
 			isa = PBXGroup;
 			children = (
 				C622BA38F76436ACFB4A55D0,
+				8B62DF8BEF13FA0CDBD70F77,
 				5B9FFAA5E52ED8E84E8B1ADF,
 				B66D81E60E449E7B94EBBB3A,
 				AC02087161DC663EE75DBEF2,
@@ -402,6 +417,7 @@
 				423626183941B9244CACFDC0,
 				1AB5A53A27EDA62697AE1FE7,
 				98ADC1CC9819032434EC89CC,
+				11E4A341F85087CB0962BFD0,
 				121DAF5AC552DF87A6A14EE5,
 				01459187E1A9B3A3C2A666D1,
 				72C5D09E2D1564CD2D5C00DF,
@@ -482,8 +498,8 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.tuan2319v.midnight.infinity;
 				PRODUCT_NAME = MidnightInfinity;
 				PRODUCT_MODULE_NAME = MidnightInfinity;
-				MARKETING_VERSION = 9.8;
-				CURRENT_PROJECT_VERSION = 98;
+				MARKETING_VERSION = 9.9;
+				CURRENT_PROJECT_VERSION = 99;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = Info.plist;
@@ -505,8 +521,8 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.tuan2319v.midnight.infinity;
 				PRODUCT_NAME = MidnightInfinity;
 				PRODUCT_MODULE_NAME = MidnightInfinity;
-				MARKETING_VERSION = 9.8;
-				CURRENT_PROJECT_VERSION = 98;
+				MARKETING_VERSION = 9.9;
+				CURRENT_PROJECT_VERSION = 99;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = Info.plist;
@@ -533,6 +549,10 @@
 		1FD411EBA21AF12066860A9C = {
 			isa = PBXBuildFile;
 			fileRef = C622BA38F76436ACFB4A55D0;
+		};
+		77AF8A40C56C264D35508187 = {
+			isa = PBXBuildFile;
+			fileRef = 8B62DF8BEF13FA0CDBD70F77;
 		};
 		ACCFFF6908C95AE5E7F74881 = {
 			isa = PBXBuildFile;
@@ -589,6 +609,10 @@
 		3C812F28CCA279755DE9F48A = {
 			isa = PBXBuildFile;
 			fileRef = 98ADC1CC9819032434EC89CC;
+		};
+		AADC5422B1ED839A431D8EDC = {
+			isa = PBXBuildFile;
+			fileRef = 11E4A341F85087CB0962BFD0;
 		};
 		4EABE4A0996CE29FCD64B57D = {
 			isa = PBXBuildFile;
@@ -683,6 +707,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1FD411EBA21AF12066860A9C,
+				77AF8A40C56C264D35508187,
 				ACCFFF6908C95AE5E7F74881,
 				BB7B30C0CE54A0B783A49BFE,
 				44E2F7302B9574A947E14E23,
@@ -697,6 +722,7 @@
 				BAD1EE57ABDFFF3078108516,
 				824BD5770B3456F957CF57EC,
 				3C812F28CCA279755DE9F48A,
+				AADC5422B1ED839A431D8EDC,
 				4EABE4A0996CE29FCD64B57D,
 				7E97FDDF59797309C5892B34,
 				2983FCF4C5EF86DD721B645F,

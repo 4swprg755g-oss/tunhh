@@ -153,7 +153,7 @@ struct SettingsView:View {
                         host.edit(.show(.settings))
                     } label: { Label("Mở cài đặt Infinity",systemImage:"slider.horizontal.3") }
                 }
-                Section("Phiên bản") { Text("3105 Infinity · 9.8") }
+                Section("Phiên bản") { Text("3105 Infinity · 9.9") }
             }.navigationTitle("Cài đặt").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Xong") { dismiss() } } }
         }

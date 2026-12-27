@@ -1,22 +1,27 @@
-# 3105 Infinity 9.8 cho Builder
+# 3105 Infinity 9.9 cho iPhone và iPad
 
-Gói dự án iOS 16+ dành cho Infinity Builder. Tại thư mục gốc có MidnightInfinity.xcodeproj, scheme MidnightInfinity và bản mô tả XcodeGen project.yml. Dự án có sẵn tài nguyên và không cần thư viện ngoài.
+Ứng dụng iOS 16 trở lên. Mã gói mặc định là `com.tuan2319v.midnight.infinity`. Đây là bản phát triển riêng từ Infinity 9.8. ZIP OGIOS gốc được giữ riêng. Nếu thiết bị đã có bản Infinity cùng mã gói, hãy sao lưu dữ liệu quan trọng trước khi cài.
 
-## Dùng trên điện thoại
+## Chỉnh đầu và cổ trong tệp
 
-1. Trong Builder 9.3, chọn ZIP Infinity-9.8-Xcode.zip nguyên vẹn. Trong Builder 9.8, bản này đã được nạp sẵn.
-2. Kiểm tra trạng thái Sẵn sàng, loại Xcode và đường dẫn InfinitySource/MidnightInfinity.xcodeproj/project.pbxproj trong Xem mã nguồn.
-3. Chọn kho riêng mà bạn có quyền ghi. Nhập token trực tiếp trong Builder. Không đưa token vào ZIP, vào mã nguồn hoặc gửi qua tin nhắn. Để trống ô Xcode scheme hoặc nhập MidnightInfinity.
-4. Xem lại danh sách thay đổi trước khi xác nhận tạo commit và chạy GitHub Actions. Bản tải về từ Actions có Infinity.ipa chưa ký. Cần ký hợp lệ trước khi cài lên máy.
+1. Chọn **Trang chủ → Nạp từ Tệp** hoặc **Avatar → AIM R8 → Nạp từ Tệp**. Có thể mở assetindexer UnityFS chưa nén, kể cả bản đã sửa. Tệp trực tiếp tối đa 32 MB. ZIP tối đa 16 MB cần chứa một mẫu hợp lệ. Khi chọn nhiều tệp ở R8, hãy chọn tiếp một tệp trong danh sách đã kiểm tra.
+2. Chọn **Nam** hoặc **Nữ**, sau đó chọn **Đầu** hoặc **Cổ**. Tắt **Đồng bộ Nam và Nữ** để sửa riêng. Khi bật, các giá trị nhập từ thời điểm đó được ghi cho cả hai mẫu có trong tệp.
+3. Dùng thanh trượt hoặc chạm vào số để nhập Float32 chính xác. Có thể dùng dấu chấm hoặc dấu phẩy. Kiểm tra HEX gốc và mới ngay dưới từng dòng. Chỉ các trục đã sửa được ghi. Tên, mã xương, góc xoay và các điểm gắn tay được giữ nguyên.
+4. Chạm **Tạo tệp AIM**. Bản xuất đã kiểm tra nằm trong **Trên iPhone → 3105 Infinity → Device Storage → AIM**, mỗi lần tạo có thư mục riêng và giữ tên tệp. Mở thư mục, chia sẻ hoặc nạp vào Avatar để chỉnh tiếp. Khi nạp kết quả R8 vào Avatar, ứng dụng chuyển sang chế độ Xương và tắt ghi đè đầu, cổ bằng mẫu Avatar.
+5. Trong **Tệp đã tạo**, chọn **Khôi phục** để tạo thêm một bản từ dữ liệu đầu phiên đã lưu. Tệp bên ngoài và các bản xuất cũ được giữ nguyên. Bản sao lưu trong bộ nhớ riêng của app sẽ mất khi gỡ ứng dụng. Hãy chia sẻ hoặc sao chép các tệp cần giữ.
 
-Builder lưu nguồn ở InfinitySource và chỉ chạy workflow quản lý bởi Builder. Nếu giải nén vào thư mục gốc của kho riêng thay vì dùng Builder, có thể chọn Build 3105 Infinity 9.8 trong GitHub Actions. Workflow này dùng đúng dự án Xcode có sẵn. Trên Mac, mở MidnightInfinity.xcodeproj. Không cần chạy XcodeGen.
+Mục **Đối chiếu R8** so sánh hai đoạn 32 byte cách nhau 16 byte tại điểm gắn tay trái. Dữ liệu đó chứa cả tên và mã xương. Bộ chỉnh đầu, cổ xác minh riêng từng bộ xương theo tên, mã và quan hệ với thân. Có thể sửa cả khi mẫu đối chiếu khác. Với tệp đã đổi liên kết, đầu gắn thẳng vào thân có thể không di chuyển theo cổ. Ứng dụng chỉnh tệp mô hình cục bộ. Chưa xác nhận tác dụng trong trò chơi.
 
-## Phạm vi
+## Tìm dữ liệu và xem tệp
 
-Bản độc lập này có mã gói com.tuan2319v.midnight.infinity. Nếu đã cài bản Infinity cũ cùng mã gói, hãy sao lưu các tệp của bạn trước khi cập nhật. Ứng dụng dùng lại ContentView.swift và DesignSystem.swift từ ZIP 3105, cùng giao diện Infinity 9.7, bộ chỉnh mô hình, trình quản lý tệp và trình duyệt dữ liệu cục bộ.
+- Thẻ **Device Storage** trên Trang chủ mở thư mục cùng cấp với Infinity trong Documents. Nút thư mục có dấu cộng cho phép chọn thư mục trong Tệp. Có thể duyệt tệp và tìm ứng dụng theo tên, mã gói. Nút **R8** cạnh tệp assetindexer mở thẳng bộ chỉnh đầu và cổ.
+- **Quét dữ liệu ứng dụng** đọc siêu dữ liệu từ bản xuất, thư mục ứng dụng và danh sách sao lưu. Trình quét đọc thêm một cấp trong các nhóm như App Data. Mục chỉ có tên chưa có thư mục để mở. Thư mục xuất AIM luôn thuộc Infinity, kể cả khi bạn đang xem một nguồn ngoài.
+- Chỉ các thư mục mà iOS cấp quyền được đọc. Không có quyền tự động truy cập vùng riêng của mọi ứng dụng trên máy. Thư mục Device Storage mới tạo có thể trống. Để quét dữ liệu cũ, chọn thư mục chứa bản xuất của bạn.
 
-Tab Dữ liệu chỉ đọc thư mục của ứng dụng, bản xuất và thư mục bạn cấp quyền bằng Tệp. Tính năng liệt kê vùng riêng của mọi ứng dụng, cài bản vá .3105 và kho gói của phiên bản 3105 gốc không được tích hợp. ZIP này không thay thế bộ nguồn OGIOS-BUILD gốc. Giữ bản 3105 đó riêng nếu cần các tính năng này.
+## Dựng ứng dụng
 
-Khi chuyển tab, phiên chỉnh sửa được giữ lại. Để mở tệp, chọn Nguồn hoặc Infinity → Nạp tệp. Để liên kết thư mục avatar, chọn đúng thư mục mà iOS cho phép trong Tệp. AIM và AIM R8 hoạt động trên tệp mô hình cục bộ. Chưa xác nhận tác dụng trong game.
+- **Builder 9.9** có sẵn ZIP. Có thể tải lại ZIP hoặc nạp ZIP riêng. Dùng kho GitHub bạn có quyền quản lý. Token chỉ nhập trực tiếp trong Builder. Kiểm tra danh sách thay đổi trước khi xác nhận. Builder dùng thư mục InfinitySource và một workflow riêng.
+- **Xcode trên macOS** mở MidnightInfinity.xcodeproj và chọn scheme MidnightInfinity. Thiết lập signing bằng tài khoản và mã gói bạn có quyền dùng. Cũng có project.yml cho XcodeGen.
+- **GitHub Actions** khi giải nén ZIP vào gốc kho riêng, chạy workflow Build 3105 Infinity 9.9. Tệp Infinity.ipa do workflow đóng gói chưa ký. Cần ký hợp lệ trước khi cài đặt.
 
-Đã kiểm tra cấu trúc dự án và đường dẫn tệp. Việc biên dịch, ký và kiểm tra trên iPhone cần môi trường Apple.
+Môi trường kiểm tra Linux chạy các phép thử Swift về đọc, sửa, lưu và khôi phục dữ liệu cùng kiểm tra cấu trúc dự án. Cần macOS có Xcode và thiết bị iOS để xác nhận giao diện, quyền truy cập của nhà cung cấp tệp và việc cài đặt.

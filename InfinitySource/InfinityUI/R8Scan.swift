@@ -1,9 +1,9 @@
 import Foundation
 
 /// The reference omits rotation.z/w and scale.x/y in the Unity transform.
-/// It also includes name, length, hash and parent bytes displayed as numbers.
+/// Names and identifiers in the reference are metadata, never editable floats.
 enum R8Scan {
-  // User-provided little-endian bytes. The middle 16-byte gap is optional.
+  // User-provided little-endian bytes. Reference only. Never used to choose the head or neck.
   static let hex = """
     74 54 6F 65 55 17 F9 B4 31 69 74 EB 4C 7B 5A BD
     0A 57 66 BB 1E 21 48 BA 2A C2 CF 3B 96 FB 28 3D
@@ -11,86 +11,116 @@ enum R8Scan {
     74 5F 57 65 61 70 6F 6E 23 AA A6 B8 46 0A CD 70
     """
   static let signature = Data(hex.split(whereSeparator: { $0.isWhitespace }).map { UInt8($0,radix:16)! })
-  static let words: [UInt32] = (0..<16).map { UnityFSEngine.readU32LE(signature,4 * $0) }
-  static let tokens = words.map { display(Float(bitPattern:$0)) }
   static let labels = [
     "position.x", "position.y", "position.z",
     "rotation.x", "rotation.y", "rotation.z", "rotation.w",
     "scale.x", "scale.y", "scale.z",
   ]
 
-  // The two halves of the reference are either contiguous or separated
-  // by four transform components. All 16 words must match, without rounding.
-  private static func pack(_ values: ArraySlice<UInt32>) -> Data {
-    var data = Data()
-    for word in values {
-      var value = word.littleEndian
-      withUnsafeBytes(of: &value) { data.append(contentsOf: $0) }
-    }
-    return data
-  }
-  private static let first = pack(words.prefix(8))
-  private static let last = pack(words.suffix(8))
-
-  struct Record: Identifiable, Equatable {
-    let id: Int  // One-based occurrence in this file, never a byte position.
-    fileprivate let match: Range<Int>
-    let compact: Bool
-    var fields: [Int] { compact ? [0, 1, 2, 3, 4, 9] : Array(0..<10) }
-    var title: String { "Kết quả \(id) · 16/16" }
-    func referenceIndex(_ field: Int) -> Int? {
-      if field < 5 { return field + 3 }
-      return field == 9 ? 8 : nil
-    }
-    fileprivate func location(_ field: Int) -> Int {
-      let slot = compact && field == 9 ? 5 : field
-      return match.lowerBound + (3 + slot) * MemoryLayout<Float>.size
-    }
-    func value(_ field: Int, in source: Data) -> Float {
-      UnityFSEngine.readFloat32(source, at: location(field))
-    }
-  }
-
-  static func scan(_ data: Data) -> [Record] {
-    guard data.startIndex == 0, data.count >= first.count + last.count else { return [] }
-    var hits: [Record] = []
-    var cursor = data.startIndex
-    while cursor < data.endIndex,
-      let head = data.range(of: first, in: cursor..<data.endIndex)
-    {
-      cursor = head.lowerBound + 1
-      for gap in [4 * MemoryLayout<Float>.size, 0] {
-        let tail = head.upperBound + gap
-        let end = tail + last.count
-        guard end <= data.endIndex, data[tail..<end].elementsEqual(last) else { continue }
-        let record = Record(id: hits.count + 1, match: head.lowerBound..<end, compact: gap == 0)
-        guard record.fields.allSatisfy({ record.value($0, in: data).isFinite }) else { continue }
-        hits.append(record)
-        break
-      }
-    }
-    return hits
-  }
-
   static func display(_ value: Float) -> String {
-    String(format: "%.9g", locale: Locale(identifier: "en_US_POSIX"), Double(value))
+    String(format:"%.9g",locale:Locale(identifier:"en_US_POSIX"),Double(value))
   }
-
-  static func isValid(_ field: Int, _ value: Float) -> Bool {
-    value.isFinite && (field < 7 || (value != 0 && abs(value) <= 100))
-  }
-
-  static func edit(_ source: Data, record: Record, edits: [Int: Float]) -> Data? {
-    // Resolve the chosen occurrence again against this immutable file snapshot.
-    guard !edits.isEmpty, let hit = scan(source).first(where: { $0.id == record.id }),
-      hit == record
-    else { return nil }
-    var copy = source
-    for (field, value) in edits {
-      guard hit.fields.contains(field), isValid(field, value) else { return nil }
-      UnityFSEngine.writeFloat32(value, into: &copy, at: hit.location(field))
-      guard hit.value(field, in: copy).bitPattern == value.bitPattern else { return nil }
+  static func littleHex(_ f:Float) -> String {
+    var bits = f.bitPattern.littleEndian
+    return withUnsafeBytes(of:&bits) { buf in
+      buf.map { String(format:"%02X",$0) }.joined(separator:" ")
     }
-    return copy.count == source.count ? copy : nil
+  }
+  enum Sex: String, CaseIterable, Identifiable {
+    case male = "Nam", female = "Nữ"
+    var id: String { rawValue }
+    var rig: String { self == .male ? "BaseBoneMale_Mesh" : "BaseBoneFemale_Mesh" }
+  }
+  enum Part: String, CaseIterable, Identifiable {
+    case head = "Đầu", neck = "Cổ"
+    var id: String { rawValue }
+  }
+  struct Joint {
+    let name: String
+    let start: Int
+    let values: [Float]
+    func index(_ slot:Int) -> Int { start + 4 * slot }
+  }
+  struct Rig {
+    let head, neck: Joint
+    let renamed, attached, matchesR8: Bool
+    func joint(_ part:Part) -> Joint { part == .head ? head : neck }
+  }
+  struct Failure: LocalizedError {
+    let reason: String
+    init(_ message:String) { reason = message }
+    var errorDescription: String? { reason }
+  }
+  static let editable = [0,1,2,7,8,9]
+  struct Snapshot {
+    let bytes: Data
+    let name: String
+    let rigs: [Sex:Rig]
+    var matches: Int { rigs.values.filter { $0.matchesR8 }.count }
+    init(_ data:Data,name:String) throws {
+      guard data.count <= 32*1024*1024, let layout = BodyLayout.match(data) else {
+        throw Failure("Không nhận diện được bộ xương. Hãy chọn tệp assetindexer UnityFS chưa nén, tối đa 32 MB.")
+      }
+      var found: [Sex:Rig] = [:]
+      for sex in Sex.allCases {
+        let bones = layout.bones.filter { $0.rig == sex.rig }
+        if bones.isEmpty { continue }
+        func bone(_ key:Int) -> BodyLayout.Bone? { bones.first { $0.key == key } }
+        guard let h = bone(0x8221786e), let n = bone(0x05c358a1), let c = bone(0xa41ff7b2),
+              h.name == "bone_Head", (h.parent == n.key || h.parent == c.key),
+              n.parent == c.key, c.parent == 0xc159af71, bone(c.parent) != nil else {
+          throw Failure("Không xác minh được liên kết đầu, cổ và thân của mẫu " + sex.rawValue + ".")
+        }
+        let renamed = n.name == "bone_Head" && c.name == "bone_" && h.parent == n.key
+        guard renamed || (n.name == "bone_Neck" && c.name == "bone_Spine1") else {
+          throw Failure("Tên xương cổ hoặc thân không khớp cấu trúc đã biết của mẫu " + sex.rawValue + ".")
+        }
+        func read(_ b: BodyLayout.Bone) -> Joint {
+          Joint(name:b.name,start:b.offset,values:(0..<10).map { UnityFSEngine.readFloat32(data,at:b.offset+4*$0) })
+        }
+        var match = false
+        if let slot = bone(0xb8a6aa23), slot.name == "bone_Left_Weapon" {
+          let p = slot.offset
+          match = p >= 12 && p+68 <= data.count &&
+            data[p-12..<p+20].elementsEqual(signature.prefix(32)) &&
+            data[p+36..<p+68].elementsEqual(signature.suffix(32))
+        }
+        found[sex] = Rig(head:read(h),neck:read(n),renamed:renamed,attached:h.parent == c.key,matchesR8:match)
+      }
+      guard !found.isEmpty else { throw Failure("Thiếu cả hai bộ xương.") }
+      self.rigs = found
+      self.bytes = data
+      self.name = name
+    }
+    func changes(_ draft:[Int:String]) throws -> [Int:Float] {
+      var result: [Int:Float] = [:]
+      for (key,text) in draft {
+        let slot = rigs.values.lazy.flatMap { [$0.head,$0.neck] }.compactMap { joint in
+          editable.first { joint.index($0) == key }
+        }.first
+        guard let i = slot, let number = BodyLayout.number(text),
+              i < 7 || (number != 0 && abs(number) <= 100) else {
+          throw Failure("Kiểm tra lại số Float32. Tỉ lệ phải khác 0 và có độ lớn tối đa 100.")
+        }
+        if UnityFSEngine.readFloat32(bytes,at:key).bitPattern != number.bitPattern { result[key] = number }
+      }
+      return result
+    }
+    func export(_ draft:[Int:String]) throws -> Data {
+      let writes = try changes(draft)
+      guard !writes.isEmpty else { throw Failure("Chưa thay đổi giá trị đầu hoặc cổ.") }
+      guard let copy = BodyLayout.apply(writes,to:bytes), copy.count == bytes.count else {
+        throw Failure("Không thể xác minh bản xuất.")
+      }
+      let check = try Snapshot(copy,name:name)
+      let permitted = Set(writes.keys.flatMap { $0..<($0+4) })
+      for i in bytes.indices where copy[i] != bytes[i] && !permitted.contains(i) {
+        throw Failure("Có thay đổi ngoài vùng đã chọn. Đã dừng ghi.")
+      }
+      guard check.rigs.count == rigs.count, writes.allSatisfy({
+        UnityFSEngine.readFloat32(copy,at:$0.key).bitPattern == $0.value.bitPattern
+      }) else { throw Failure("Đọc lại Float32 không khớp. Đã dừng ghi.") }
+      return copy
+    }
   }
 }

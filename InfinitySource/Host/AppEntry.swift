@@ -75,6 +75,8 @@ final class PatchDraftCoordinator: ObservableObject {
     struct Focus:Identifiable { let id = UUID() }
     enum Action {
         case show(Destination)
+        case r8(R8Scan.Snapshot?)
+        case avatarImport
         case load(Data,String)
         case open(URL)
         case importAction(ImportAction)

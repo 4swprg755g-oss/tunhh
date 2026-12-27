@@ -41,9 +41,10 @@ struct AvatarPage: View {
     @Binding var draft: CustomAvatarProfile
     let load: () -> Void
     let r8: () -> Void
+    let importAvatar: () -> Void
     let link: () -> Void
     let goBody: () -> Void
-    @State private var asSurface = true
+    @Binding var asSurface: Bool
     @State private var saving = false
     @State private var chooseHead = false
     @State private var title = ""
@@ -58,6 +59,11 @@ struct AvatarPage: View {
                     Button("Lưu mẫu") { title = draft.name; saving = true }
                 }.font(.subheadline.bold())
                 FileBadge(name:session.state?.filename ?? "",load:load)
+                HStack(spacing:10) {
+                    Button(action:importAvatar) { Label("Nạp từ Tệp",systemImage:"doc.badge.plus") }
+                    Spacer()
+                    Button(action:r8) { Label("AIM R8",systemImage:"person.crop.circle") }
+                }.buttonStyle(.bordered).font(.subheadline.weight(.semibold))
                 presets
                 if !store.customProfiles.isEmpty { saved }
                 Group {
@@ -114,7 +120,7 @@ struct AvatarPage: View {
                             }
                             Text(item.title).font(.caption.bold()).foregroundColor(.white)
                                 .lineLimit(2).fixedSize(horizontal:false,vertical:true)
-                            Text(item == .avatarR8 ? "Quét 16 Float32" : String(format:"X %.5g · %.3g×",item.defaults.px,item.defaults.sx))
+                            Text(item == .avatarR8 ? "Đầu và cổ · Float32" : String(format:"X %.5g · %.3g×",item.defaults.px,item.defaults.sx))
                                 .font(.caption2.monospacedDigit()).foregroundColor(Ink.muted)
                         }.padding(12).frame(maxWidth:.infinity,minHeight:110,alignment:.topLeading)
                             .background(selected ? Color.accentColor.opacity(0.12) : Ink.panel)

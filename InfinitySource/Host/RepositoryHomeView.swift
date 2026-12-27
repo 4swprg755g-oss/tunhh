@@ -17,6 +17,7 @@ struct RepositoryHomeView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
+                    DeviceTools(showR8:{ host.edit(.r8(nil)) },load:{ host.edit(.avatarImport) })
                     hero
                     Button(action: onOpenFilza) {
                         Label("Filza · Quản lý tệp", systemImage: "folder.badge.gearshape")

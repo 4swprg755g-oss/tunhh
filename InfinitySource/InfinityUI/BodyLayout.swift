@@ -16,25 +16,49 @@ struct BodyLayout {
 
   static func match(_ data: Data) -> BodyLayout? {
     guard data.startIndex == 0, data.starts(with: Data("UnityFS\0".utf8)) else { return nil }
-    let rigNames = ["BaseBoneMale_Mesh", "BaseBoneFemale_Mesh"]
-    let markers = rigNames.compactMap { name -> (String, Range<Int>)? in
-      guard let range = data.range(of: Data(name.utf8)) else { return nil }
-      return (name, range)
-    }.sorted { $0.1.lowerBound < $1.1.lowerBound }
+    // Bound every record by the declared UnityFS payload, preserving trailing data.
+    var header = 12
+    for _ in 0..<2 {
+      while header < min(128,data.count), data[header] != 0 { header += 1 }
+      guard header < min(128,data.count) else { return nil }
+      header += 1
+    }
+    guard header + 8 <= data.count else { return nil }
+    let size = data[header..<header+8].reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+    guard size <= UInt64(data.count), size > UInt64(header+20) else { return nil }
+    let limit = Int(size)
+    func word(_ offset: Int) -> Int { Int(UnityFSEngine.readU32LE(data, offset)) }
+    var markers: [(String,Range<Int>)] = []
+    for name in ["BaseBoneMale_Mesh", "BaseBoneFemale_Mesh"] {
+      let pattern = Data(name.utf8)
+      guard let range = data.range(of:pattern, in:header..<limit) else { continue }
+      guard range.lowerBound >= 4, word(range.lowerBound-4) == pattern.count,
+            data.range(of:pattern, in:range.upperBound..<limit) == nil else { return nil }
+      markers.append((name,range))
+    }
+    markers.sort { $0.1.lowerBound < $1.1.lowerBound }
     var all: [Bone] = []
     var fields: [Field] = []
-    let firstName = Data("bone_Head".utf8)
     let bytesPerTransform = R8Scan.labels.count * MemoryLayout<Float>.size
     for (index, pair) in markers.enumerated() {
-      let end = index + 1 < markers.count ? markers[index + 1].1.lowerBound : data.endIndex
-      let first = pair.1.upperBound
-      guard first < end,
-        let head = data.range(of: firstName, in: first..<end)
-      else { return nil }
-      var cursor = head.lowerBound - bytesPerTransform - 4
-      guard cursor >= first + 4 else { return nil }
-      let count = Int(UnityFSEngine.readU32LE(data, cursor - 4))
-      guard (1...512).contains(count) else { return nil }
+      let end = index + 1 < markers.count ? markers[index + 1].1.lowerBound : limit
+      let origin = pair.1.lowerBound
+      func align(_ i:Int) -> Int { origin + ((i-origin+3)/4)*4 }
+      let prefix = Data(pair.0.dropLast(5).utf8)
+      let title = align(pair.1.upperBound)
+      let info = align(title+4+prefix.count)
+      guard info+12 <= end, word(title) == prefix.count,
+            data[title+4..<title+4+prefix.count].elementsEqual(prefix),
+            word(info) == 0, word(info+4) == 0 else { return nil }
+      let matrices = word(info+8)
+      guard (1...512).contains(matrices) else { return nil }
+      let first = info+12+64*matrices
+      var table = first
+      while table+4 <= end, table-first < 256, word(table) == 0 { table += 4 }
+      guard table+4 <= end, table-first < 256 else { return nil }
+      let count = word(table)
+      guard (matrices...512).contains(count) else { return nil }
+      var cursor = table+4
       var group: [Bone] = []
       var seen = Set<Int>()
       for _ in 0..<count {
@@ -44,7 +68,9 @@ struct BodyLayout {
         let start = lengthAt + 4
         let ids = start + ((length + 3) / 4) * 4
         guard (1...96).contains(length), ids + 8 <= end,
-          let name = String(data: data[start..<(start + length)], encoding: .utf8),
+          let raw = String(data: data[start..<(start + length)], encoding: .utf8) else { return nil }
+        let name = raw.trimmingCharacters(in: CharacterSet(charactersIn: "\0"))
+        guard !name.contains("\0"),
           name.hasPrefix("bone_") || name.hasPrefix("Bip01")
         else { return nil }
         let key = Int(UnityFSEngine.readU32LE(data, ids))
@@ -58,6 +84,9 @@ struct BodyLayout {
         }
         cursor = ids + 8
       }
+      guard cursor+12+4*matrices <= end, word(cursor) == count, word(cursor+8) == matrices else { return nil }
+      let bindings = Set((0..<matrices).map { word(cursor+12+4*$0) })
+      guard bindings.count == matrices, bindings.isSubset(of:seen) else { return nil }
       let parents = Dictionary(uniqueKeysWithValues: group.map { ($0.key, $0.parent) })
       for bone in group {
         var visited = Set<Int>()

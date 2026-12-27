@@ -29,6 +29,9 @@ struct InfinityWorkspace: View {
     @State private var transfer: FormaOutput?
     @State private var queuedProfile: CustomAvatarProfile?
     @State private var scanData = Data()
+    @State private var scanName = ""
+    @State private var r8Transfer: FormaOutput?
+    @State private var surfaceMode = true
     @State private var toast = ""
     @State private var ticket = UUID()
     @Environment(\.scenePhase) private var phase
@@ -98,6 +101,14 @@ struct InfinityWorkspace: View {
         host.openEditor = nil
         switch ticket.action {
         case .show(let next): switchTo(next)
+        case .avatarImport: importAvatar()
+        case .r8(let snapshot):
+            switchTo(.avatar)
+            if let snapshot = snapshot {
+                scanData = snapshot.bytes
+                scanName = snapshot.name
+                page = .scanner
+            } else { scanner() }
         case .load(let bytes,let name):
             session.open(bytes,name:name)
             switchTo(.bodyTab)
@@ -120,10 +131,10 @@ struct InfinityWorkspace: View {
     @ViewBuilder private var screen: some View {
         switch selected {
         case .home:
-            InfintyHome(session:session,weather:weather,meter:meter,load:sources,navigate:switchTo,r8:scanner,link:peers)
+            InfintyHome(session:session,weather:weather,meter:meter,load:sources,importAvatar:importAvatar,navigate:switchTo,r8:scanner,link:peers)
         case .avatar:
-            AvatarPage(session:session,store:store,draft:$draft,load:sources,r8:scanner,link:peers,
-                       goBody:{switchTo(.bodyTab)})
+            AvatarPage(session:session,store:store,draft:$draft,load:sources,r8:scanner,importAvatar:importAvatar,link:peers,
+                       goBody:{switchTo(.bodyTab)},asSurface:$surfaceMode)
         case .aim:
             AimPage(session:session,load:sources,r8:scanner) { region in
                 session.send("tab",region)
@@ -145,7 +156,10 @@ struct InfinityWorkspace: View {
                 page = nil
             }
         case .sources: ImportPanel(store:store,hasSource:session.source != nil) { action in request = action; page = nil }
-        case .scanner: R8Editor(initial:scanData,initialName:session.state?.filename ?? "assetindexer")
+        case .scanner: R8Editor(initial:scanData,initialName:scanName) { value in
+            r8Transfer = FormaOutput(name:value.name,bytes:value.bytes,isModel:false)
+            page = nil
+        }
         case .peers: ConnectionPage(draft:draft) { queuedProfile = $0 }
         }
     }
@@ -159,8 +173,13 @@ struct InfinityWorkspace: View {
         }
         page = .peers
     }
+    private func importAvatar() {
+        switchTo(.avatar)
+        DispatchQueue.main.async { chooseExternal(false,false) }
+    }
     private func scanner() {
         do {
+            scanName = session.state?.filename ?? "assetindexer"
             if session.source == nil { scanData = Data() } else { scanData = try session.asset() }
             page = .scanner
         } catch { session.notice = error.localizedDescription }
@@ -204,6 +223,21 @@ struct InfinityWorkspace: View {
     private func afterPanel() {
         scanData = Data()
         store.refreshFiles()
+        if let edited = r8Transfer {
+            r8Transfer = nil
+            let opened = session.opened
+            session.adopt(edited.bytes,name:edited.name)
+            if session.opened != opened {
+                surfaceMode = false
+                draft.useAvatarHead = false
+                draft.dimensions?.removeValue(forKey:"neck")
+                draft.dimensions?.removeValue(forKey:"neckW")
+                draft.neckScale = nil
+                confirm("Đã nạp đầu và cổ R8")
+            }
+            openInfinity(.avatar)
+            return
+        }
         if let chosen = fromBrowser {
             fromBrowser = nil
             session.open(chosen.bytes,name:chosen.name)

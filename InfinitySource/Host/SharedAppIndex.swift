@@ -82,16 +82,31 @@ struct SharedAppIndex: Sendable {
         do { data = try info(url,root:root,limit:8*1024*1024) }
         catch { answer.skipped += 1 }
         let top = record(url,data)
-        let installed = data["Installed Applications"] as? [String] ?? []
-        let apps = data["Applications"] as? [String:Any] ?? [:]
+        var installed = data["Installed Applications"] as? [String] ?? []
+        var apps = data["Applications"] as? [String:Any] ?? [:]
         let catalog = !apps.isEmpty || !installed.isEmpty
         if !local && !catalog && (top.identifier != nil || url.pathExtension.lowercased() == "xcappdata") {
             answer.folders = [top]
             return answer
         }
-        let children = try fm.contentsOfDirectory(at:url,includingPropertiesForKeys:[.isDirectoryKey,.isSymbolicLinkKey],options:.skipsHiddenFiles)
+        // Only descend one additional level into clearly labelled export groups.
+        var queue = [url]
         var total = 0
-        for file in children.sorted(by:{ $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }) {
+        var cursor = 0
+        while cursor < queue.count && !answer.limited {
+          try Task.checkCancellation()
+          let folder = queue[cursor]
+          cursor += 1
+          let children: [URL]
+          do {
+            try ToolboxIO.safe(folder,root:root,allowRoot:true)
+            children = try fm.contentsOfDirectory(at:folder,includingPropertiesForKeys:[.isDirectoryKey,.isSymbolicLinkKey],options:.skipsHiddenFiles)
+          } catch {
+            if cursor == 1 { throw error }
+            answer.skipped += 1
+            continue
+          }
+          for file in children.sorted(by:{ $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }) {
             try Task.checkCancellation()
             do {
                 let flags = try file.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey])
@@ -103,11 +118,19 @@ struct SharedAppIndex: Sendable {
                 var plist: [String:Any] = [:]
                 do { plist = try info(file,root:root,limit:512*1024) }
                 catch { answer.skipped += 1 }
+                let label = file.lastPathComponent.lowercased()
+                let exportGroup = ["app data","applications","appdata","apps","application data","dữ liệu ứng dụng"].contains(label) || label.hasSuffix("] app data")
+                if cursor == 1 && exportGroup && plist["CFBundleIdentifier"] == nil {
+                    queue.append(file)
+                    if let list = plist["Installed Applications"] as? [String] { installed.append(contentsOf:list.prefix(maxNames)) }
+                    if let extra = plist["Applications"] as? [String:Any] { apps.merge(extra) { current,_ in current } }
+                }
                 let row = record(file,plist)
                 if row.identifier != nil || file.pathExtension.lowercased() == "xcappdata" {
                     answer.folders.append(row)
                 } else { answer.other.append(row) }
             } catch { answer.skipped += 1 }
+          }
         }
         answer.folders.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         let known = Set(answer.folders.compactMap { $0.identifier?.lowercased() })
