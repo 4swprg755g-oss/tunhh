@@ -1,0 +1,70 @@
+name: Build 3105 Infinity 9.8
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - 'MidnightInfinity.xcodeproj/**'
+      - 'Host/**'
+      - 'InfinityUI/**'
+      - 'Resources/**'
+      - 'Info.plist'
+      - '.github/workflows/build-infinity-98.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate project and resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          plutil -lint Info.plist MidnightInfinity.xcodeproj/project.pbxproj
+          xcodebuild -project MidnightInfinity.xcodeproj -list
+          node --check Resources/FormaCore.js
+          test -s Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          for f in Resources/{FormaM,FormaF,avatar_default}.bin; do test -s "$f"; done
+      - name: Build iOS Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -project MidnightInfinity.xcodeproj -scheme MidnightInfinity \
+            -destination 'generic/platform=iOS' -configuration Release -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/Derived" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/Output" build \
+            2>&1 | tee "$RUNNER_TEMP/infinity-98.log"
+      - name: Verify application and package IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/Output/MidnightInfinity.app"
+          test -s "$app/Info.plist"
+          xcrun lipo "$app/MidnightInfinity" -verify_arch arm64
+          for f in Resources/*.bin Resources/FormaCore.js; do cmp "$f" "$app/$(basename "$f")"; done
+          mkdir -p "$RUNNER_TEMP/Pack/Payload"
+          ditto "$app" "$RUNNER_TEMP/Pack/Payload/MidnightInfinity.app"
+          cd "$RUNNER_TEMP/Pack"
+          zip -Xqry "$RUNNER_TEMP/Infinity.ipa" Payload
+          unzip -tq "$RUNNER_TEMP/Infinity.ipa"
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v6
+        with:
+          name: Infinity-9.8-IPA
+          path: ${{ runner.temp }}/Infinity.ipa
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Infinity-9.8-log
+          path: ${{ runner.temp }}/infinity-98.log
+          if-no-files-found: ignore
+          retention-days: 7
